@@ -70,7 +70,7 @@ object Encode {
         val scores = IntArray(4)
         for (mask in 0 until 4) {
             val candidate = paintCandidate(v, ecc, mask, path, symbols)
-            val score = Layout.scoreSymbol(candidate, s)
+            val score = Layout.scoreSymbol(candidate, v)
             scores[mask] = score
             if (score < bestScore) { // ties break to the lowest mask index
                 bestMask = mask

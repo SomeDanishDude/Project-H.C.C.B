@@ -70,6 +70,19 @@ def main(out_path: str) -> None:
             "conditions": ["never", "(x+y) % 2 == 0", "y % 2 == 0", "x % 2 == 0"],
             "xor_values": list(layout.MASK_XOR),
             "tie_break": "lowest score, ties to lowest mask index",
+            "scoring": {
+                "note": "SPEC 5.3 (amendment A11). Data modules only — function "
+                        "patterns are identical across all four candidates and "
+                        "must not be scored.",
+                "region": "data modules only",
+                "run_min": layout.RUN_MIN,
+                "run_weight": "L - 2 per maximal same-colour run of length L >= run_min",
+                "block": "2x2",
+                "block_weight": layout.BLOCK_WEIGHT,
+                "skew_tolerance_divisor": layout.SKEW_TOLERANCE_DIV,
+                "skew_weight": "max(0, |2*high_c - D| - D // skew_tolerance_divisor), "
+                               "summed over channels R, G, B",
+            },
         },
         "pad_bits": list(PAD_BITS),
         "fill_bytes": [236, 17],

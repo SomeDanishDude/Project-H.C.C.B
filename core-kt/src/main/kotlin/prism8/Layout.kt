@@ -205,33 +205,93 @@ object Layout {
     // Mask scoring (SPEC 5.3) — encoder side.
     // -----------------------------------------------------------------------
 
-    fun scoreSymbol(m: ByteArray, s: Int): Int {
-        var longest = 1
-        // Rows.
+    // SPEC 5.3 scoring constants (mirrored in spec/constants.json and core-py).
+    const val RUN_MIN = 3            // a run this long is already a flat at 8 colours
+    const val BLOCK_WEIGHT = 3       // per uniform 2x2 data block (QR's N2 weight)
+    const val SKEW_TOLERANCE_DIV = 8 // channel skew is free up to D / 8
+
+    /**
+     * SPEC 5.3 mask score, computed over DATA MODULES ONLY.
+     *
+     *   penalty1  1-D flats      sum(L - 2) over maximal same-colour runs L >= RUN_MIN
+     *   penalty2  2-D flats      BLOCK_WEIGHT per uniform 2x2 block of data modules
+     *   penalty3  channel skew   sum over R,G,B of max(0, |2*high - D| - D / SKEW_TOLERANCE_DIV)
+     *
+     * Scoring the whole symbol (v0.2) was the A11 defect: function patterns are
+     * byte-identical across all four candidates and contributed a constant floor
+     * that swamped the data-region signal, tying every candidate at 11-12 and
+     * handing every symbol to mask 0 via the tie-break.
+     *
+     * Integer arithmetic only — this must agree exactly with core-py.
+     */
+    fun scoreSymbol(m: ByteArray, version: Int): Int {
+        val s = side(version)
+        val region = functionRegion(version)
+
+        var penalty1 = 0
+        // Rows, then columns. A function module terminates the current run.
         for (y in 0 until s) {
-            var run = 1
-            for (x in 1 until s) {
-                run = if (m[y * s + x] == m[y * s + x - 1]) run + 1 else 1
-                if (run > longest) longest = run
+            var run = 0
+            var prev = -1
+            for (x in 0 until s) {
+                val i = y * s + x
+                if (region[i]) {
+                    if (run >= RUN_MIN) penalty1 += run - 2
+                    run = 0; prev = -1
+                } else if (m[i].toInt() == prev) {
+                    run++
+                } else {
+                    if (run >= RUN_MIN) penalty1 += run - 2
+                    run = 1; prev = m[i].toInt()
+                }
             }
+            if (run >= RUN_MIN) penalty1 += run - 2
         }
-        // Columns.
         for (x in 0 until s) {
-            var run = 1
-            for (y in 1 until s) {
-                run = if (m[y * s + x] == m[(y - 1) * s + x]) run + 1 else 1
-                if (run > longest) longest = run
+            var run = 0
+            var prev = -1
+            for (y in 0 until s) {
+                val i = y * s + x
+                if (region[i]) {
+                    if (run >= RUN_MIN) penalty1 += run - 2
+                    run = 0; prev = -1
+                } else if (m[i].toInt() == prev) {
+                    run++
+                } else {
+                    if (run >= RUN_MIN) penalty1 += run - 2
+                    run = 1; prev = m[i].toInt()
+                }
             }
+            if (run >= RUN_MIN) penalty1 += run - 2
         }
+
+        // 2x2 blocks lying entirely in the data region and entirely one colour.
         var penalty2 = 0
-        for (y in 0 until s - 2) for (x in 0 until s - 2) {
-            val c = m[y * s + x]
-            var uniform = true
-            loop@ for (dy in 0 until 3) for (dx in 0 until 3) {
-                if (m[(y + dy) * s + (x + dx)] != c) { uniform = false; break@loop }
-            }
-            if (uniform) penalty2++
+        for (y in 0 until s - 1) for (x in 0 until s - 1) {
+            val i = y * s + x
+            if (region[i] || region[i + 1] || region[i + s] || region[i + s + 1]) continue
+            val c = m[i]
+            if (m[i + 1] == c && m[i + s] == c && m[i + s + 1] == c) penalty2 += BLOCK_WEIGHT
         }
-        return longest + penalty2
+
+        // Per-channel balance — what the stage-8 2-means fallback actually leans on.
+        var d = 0
+        val high = IntArray(3)
+        for (i in 0 until s * s) {
+            if (region[i]) continue
+            d++
+            val v = m[i].toInt()
+            if ((v shr 2) and 1 == 1) high[0]++
+            if ((v shr 1) and 1 == 1) high[1]++
+            if (v and 1 == 1) high[2]++
+        }
+        val tol = d / SKEW_TOLERANCE_DIV
+        var penalty3 = 0
+        for (c in 0 until 3) {
+            val skew = (if (2 * high[c] - d < 0) d - 2 * high[c] else 2 * high[c] - d) - tol
+            if (skew > 0) penalty3 += skew
+        }
+
+        return penalty1 + penalty2 + penalty3
     }
 }

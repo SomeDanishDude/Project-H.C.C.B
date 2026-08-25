@@ -86,7 +86,7 @@ def encode(body: bytes | str, ptype: int = 0, version: int | None = None,
     scores = []
     for mask in range(4):
         candidate = _paint_candidate(version, ecc, mask, path, symbols)
-        score = layout.score_symbol(candidate)
+        score = layout.score_symbol(candidate, version)
         scores.append(score)
         if best_score is None or score < best_score:
             best_mask, best_score, best_matrix = mask, score, candidate

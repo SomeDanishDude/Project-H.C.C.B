@@ -1,6 +1,13 @@
 # PRISM-8 Symbology Specification
 
-**SPEC v1.0 — FROZEN (M0)**
+**SPEC v1.1 — FROZEN**
+
+Amended from v1.0 by **A11 (mask scoring)** — see §5.3 and the amendment log in
+`Master-PRISM-8_Project_Description.md` §16. A11 changes which mask an encoder selects, and with
+it the format word and module matrix of a re-encoded symbol. It does **not** change how a symbol
+is read: the decoder takes the mask ID from the format word and never scores anything, so
+**symbols produced under v1.0 still decode correctly under v1.1.** Golden vectors and the Kotlin
+parity corpus were regenerated; both cores pass.
 
 Transcribed from `Master-PRISM-8_Project_Description.md` (project spec v0.2 draft), sections 5–7.
 This document is the law. Encoder and decoder implement this spec version; they never freelance.
@@ -243,18 +250,44 @@ parity, and the 5 pad bits alike; function-region modules are never masked.
 | m2 | y mod 2 = 0 | `111` |
 | m3 | x mod 2 = 0 | `101` |
 
-**Scoring (normative):** for each of the four masks, paint the **complete candidate symbol** —
-all function patterns, the format word carrying *that candidate's* mask ID and recomputed parity
-bit, and the masked data region. Score each candidate:
+**Scoring (normative, amended by A11):** for each of the four masks, paint the **complete
+candidate symbol** — all function patterns, the format word carrying *that candidate's* mask ID
+and recomputed parity bit, and the masked data region. Then score **over the data region only**;
+every sum below ignores function modules. Let **D** be the data-module count for the version.
 
-- **penalty₁** = length of the longest run of same-colored consecutive modules, scanning every
-  row and every column of the **entire symbol** (function region included);
-- **penalty₂** = number of positions (x, y) with 0 ≤ x, y ≤ S−3 whose 3×3 block is entirely one
-  color (overlapping blocks all count);
-- **score = penalty₁ + penalty₂.**
+- **penalty₁** — scan every row and every column. Within each line, a function module
+  **terminates** the current run. For every maximal run of **L ≥ 3** consecutive same-colored
+  **data** modules, add **L − 2**.
+- **penalty₂** — for every position (x, y) with 0 ≤ x, y ≤ S−2 whose **2×2** block consists of
+  four **data** modules that are all the same color, add **3**. Overlapping blocks all count.
+- **penalty₃** — for each channel c ∈ {R, G, B}, let *high(c)* be the number of data modules whose
+  c bit is 1. Add **max(0, |2·high(c) − D| − ⌊D / 8⌋)**, summed over the three channels.
+- **score = penalty₁ + penalty₂ + penalty₃.**
+
+All three are integer sums; no floating-point value appears anywhere in scoring.
 
 The encoder selects the **lowest score; ties break to the lowest mask index.** The decoder never
-scores anything — it reads the mask ID and XORs it back out.
+scores anything — it reads the mask ID and XORs it back out, so **this clause has no effect on
+decoding** and v1.0 symbols remain readable.
+
+> **Why the region restriction (A11).** The function patterns are byte-identical across all four
+> candidates, so scoring them adds the same constant to every candidate while swamping the signal
+> that actually differs. Under v1.0 that floor was 11 — 8 from the calibration ring's edge run and
+> 3 from the finder cores — and the four candidates tied at 11–12 on essentially every symbol.
+> The tie-break then handed each one to m0, whose condition is *never*: **masking was specified,
+> scored, and never applied.**
+>
+> **Why the thresholds differ from QR.** QR's N1 run length of 5 and its penalties are calibrated
+> for a 2-color palette. At 8 colors a run of 5 occurs about 0.3 times per symbol, and v1.0's
+> 3×3 uniform-block test (a mis-transcription of QR's 2×2 rule) fires roughly once in 25,000
+> symbols. Both were effectively dead. **L ≥ 3** and a **2×2** block restore useful signal at 8
+> colors; the weight of 3 for penalty₂ is QR's N2 weight, kept.
+>
+> **Why penalty₃ exists.** §8 stage 8's 2-means calibration fallback depends on each channel being
+> roughly balanced across the data region. v1.0 asserted that m1/m2 "force exact balance" but
+> never actually selected them. penalty₃ makes that dependency explicit and enforceable. The
+> ⌊D / 8⌋ tolerance keeps it silent under normal statistical fluctuation, so structural terms
+> decide the ordinary case and penalty₃ bites only on genuine skew.
 
 ### 5.4 Error correction — the code
 
@@ -438,5 +471,5 @@ Identical algorithm in the Python lab and the TS port. Stages:
 
 ---
 
-*SPEC v1.0 — frozen. Amendments require a version bump and an entry in the project description's
+*SPEC v1.1 — frozen. Amendments require a version bump and an entry in the project description's
 amendment log.*

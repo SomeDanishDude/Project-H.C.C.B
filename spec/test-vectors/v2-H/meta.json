@@ -2,12 +2,12 @@
   "version": 2,
   "ecc": "H",
   "body_utf8": "PRISM-8 golden vector V2@H \u2014 fixed forever.",
-  "chosen_mask": 0,
+  "chosen_mask": 3,
   "mask_scores": [
-    12,
-    12,
-    12,
-    12
+    32,
+    43,
+    28,
+    24
   ],
   "stages": {
     "payload.hex": "envelope bytes (magic..crc16)",

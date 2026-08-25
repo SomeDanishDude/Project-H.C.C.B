@@ -232,7 +232,17 @@
       7,
       5
     ],
-    "tie_break": "lowest score, ties to lowest mask index"
+    "tie_break": "lowest score, ties to lowest mask index",
+    "scoring": {
+      "note": "SPEC 5.3 (amendment A11). Data modules only \u2014 function patterns are identical across all four candidates and must not be scored.",
+      "region": "data modules only",
+      "run_min": 3,
+      "run_weight": "L - 2 per maximal same-colour run of length L >= run_min",
+      "block": "2x2",
+      "block_weight": 3,
+      "skew_tolerance_divisor": 8,
+      "skew_weight": "max(0, |2*high_c - D| - D // skew_tolerance_divisor), summed over channels R, G, B"
+    }
   },
   "pad_bits": [
     0,

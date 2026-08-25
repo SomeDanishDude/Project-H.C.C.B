@@ -295,11 +295,20 @@ Masks are XOR patterns applied to the 3-bit value of **every data-region module*
 
 **Scoring (normative):** for each of the four masks, paint the **complete candidate symbol** — all function patterns, the format word carrying *that candidate's* mask ID and recomputed parity bit, and the masked data region — so that every module of every candidate is defined at scoring time. (This ordering matters: the format word's low bits differ per candidate, and scoring an incomplete symbol lets two conforming encoders pick different masks.) Score each candidate:
 
-- **penalty₁** = the length of the longest run of same-colored consecutive modules, scanning every row and every column of the **entire symbol** (function region included — finder-lookalike suppression is the point);
-- **penalty₂** = the number of positions (x, y) with 0 ≤ x, y ≤ S−3 whose 3×3 block is entirely one color (overlapping blocks all count);
-- **score = penalty₁ + penalty₂.**
+> **Amended by A11 — `spec/SPEC.md` §5.3 (v1.1) is normative for scoring.** The rule below is the
+> superseded v0.2 text, kept because the amendment log is only legible next to what it replaced.
 
-The encoder selects the **lowest score; ties break to the lowest mask index.** The chosen mask ID goes in the format word. The decoder never scores anything — it reads the mask ID and XORs it back out. Nothing fancier is warranted at our scale.
+Scoring is now computed over the **data region only**, with three terms: cumulative same-colour runs of length ≥ 3 (weight L − 2), uniform **2×2** data blocks (weight 3), and a per-channel skew term with a ⌊D/8⌋ tolerance. See SPEC §5.3 for the normative statement and the reasoning.
+
+*Superseded v0.2 rule:*
+
+- ~~**penalty₁** = the length of the longest run of same-colored consecutive modules, scanning every row and every column of the **entire symbol** (function region included — finder-lookalike suppression is the point);~~
+- ~~**penalty₂** = the number of positions (x, y) with 0 ≤ x, y ≤ S−3 whose 3×3 block is entirely one color (overlapping blocks all count);~~
+- ~~**score = penalty₁ + penalty₂.**~~
+
+The encoder selects the **lowest score; ties break to the lowest mask index.** The chosen mask ID goes in the format word. The decoder never scores anything — it reads the mask ID and XORs it back out.
+
+Note what went wrong, because it is a general lesson and not a typo: both v0.2 penalties were *correct as written* and *inert as specified*. Scoring the function region added an identical constant to every candidate — the calibration ring's 8-run and the finder cores' three 3×3 blocks — which pinned all four scores at 11–12 and let the tie-break silently choose m0, the mask whose condition is *never*. The machinery ran on every encode, cost four full symbol paints, and did nothing. It was caught by reading the `mask_scores` array in the golden vectors, which the encoder had been recording all along under the comment "for the curious."
 
 #### 5.4.4 Interleaving
 
@@ -670,6 +679,12 @@ Changes from v0.1, made after an external design review (full delta with rationa
 | A8 | RS fully pinned: field poly 0x11D (v0.1 mislabeled it the generator polynomial), α=2, fcr=0, exact parity/block tables, interleave order, 0xEC/0x11 pre-RS fill |
 | A9 | CRC pinned as CCITT-FALSE with test vector; Wi-Fi body length-prefixed with enumerated auth values; types 3 and 5 reserved-undefined |
 | A10 | Decoder stages 4–8 rewritten as an explicit version-free bootstrap; version precedence rule; calibration integrity/saturation checks and fallback semantics; failure taxonomy updated |
+
+**Post-freeze amendments (against `spec/SPEC.md`):**
+
+| # | Change | Spec version |
+|---|--------|--------------|
+| A11 | **Mask scoring rebuilt.** Scoring moved to the **data region only**; penalty₁ became a cumulative run sum (L − 2 for maximal same-colour runs L ≥ 3) instead of a single longest-run figure; penalty₂ became a **2×2** uniform-block test at QR's N2 weight of 3, correcting a 3×3 mis-transcription that at 8 colours fired about once in 25,000 symbols; new penalty₃ penalises per-channel skew beyond ⌊D/8⌋, making §7 stage 8's dependency on channel balance explicit. **Effect:** under v1.0 all four candidates scored 11–12 on essentially every symbol and the tie-break handed each one to m0 (condition: *never*), so masking never applied. Post-A11 no candidate set ties, and mask choice spreads across all four. Encoder-side only — the decoder reads the mask ID and never scores, so **v1.0 symbols still decode**. Golden vectors and the parity corpus regenerated; core-py 157 tests and core-kt 15 tests pass, parity gate included. | v1.0 → **v1.1** |
 
 **Frozen (no ≈ remains):** all function-pattern coordinates at every version; format word layout, encodings, placement, vote and parity semantics; mask conditions, coordinates, scoring, tie-break; placement path; bit order at both seams; pad bits; RS parameters, parity counts, block structure, interleave order, pre-RS fill; CRC variant and byte order; Wi-Fi body layout and auth values; reserved status of types 3 and 5; decoder bootstrap order and version precedence; calibration checks and fallback semantics; the failure-reason taxonomy.
 

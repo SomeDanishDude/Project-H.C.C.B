@@ -241,24 +241,74 @@ def calibration_cell_coords(s: int) -> list[tuple[int, int]]:
 # Mask scoring (SPEC 5.3)
 # ---------------------------------------------------------------------------
 
-def score_symbol(m: np.ndarray) -> int:
-    """penalty1 (longest same-color run over all rows and columns)
-    + penalty2 (count of uniform 3x3 blocks, overlapping)."""
-    s = m.shape[0]
-    longest = 1
-    for arr in (m, m.T):
-        for line in arr:
-            run = 1
-            for i in range(1, s):
-                run = run + 1 if line[i] == line[i - 1] else 1
-                if run > longest:
-                    longest = run
-    penalty1 = longest
+# SPEC 5.3 scoring constants (mirrored in spec/constants.json).
+RUN_MIN = 3            # a run this long is already a flat in an 8-colour palette
+BLOCK_WEIGHT = 3       # per uniform 2x2 data block (QR's N2 weight)
+SKEW_TOLERANCE_DIV = 8  # channel skew is free up to D // 8
 
+
+def score_symbol(m: np.ndarray, version: int) -> int:
+    """SPEC 5.3 mask score, computed over DATA MODULES ONLY.
+
+    penalty1  1-D flats      sum(L - 2) over maximal same-colour runs L >= RUN_MIN
+    penalty2  2-D flats      BLOCK_WEIGHT per uniform 2x2 block of data modules
+    penalty3  channel skew   sum over R,G,B of max(0, |2*high - D| - D // 8)
+
+    Scoring the *whole* symbol (v0.2) was the A11 defect: the function patterns are
+    byte-identical across all four candidates, so they contributed a constant floor
+    — 8 from the calibration ring's edge, 3 from the finder cores — that swamped the
+    data-region signal. All four candidates tied at 11-12 and the tie-break handed
+    every symbol to mask 0, which masks nothing. Only data modules are scored here.
+
+    Thresholds are adapted to an 8-colour palette rather than inherited from QR's
+    2-colour one: a run of 5 (QR's N1) occurs about 0.3 times per symbol at 8
+    colours and would leave penalty1 almost always zero, and QR's 2x2 block rule
+    was mis-transcribed as 3x3 in v0.2, which at 8 colours fires roughly once in
+    25,000 symbols. RUN_MIN = 3 and a 2x2 block restore useful signal.
+
+    Integer arithmetic only, so Python/Kotlin/any future port agree exactly
+    (the 9.1 float-determinism rules do not apply — nothing here is a float).
+    """
+    s = side(version)
+    data = ~function_region(version)
+
+    # penalty1 — every row and every column; a function module terminates a run.
+    penalty1 = 0
+    for line_arr, data_arr in ((m, data), (m.T, data.T)):
+        for line, dline in zip(line_arr, data_arr):
+            run, prev = 0, -1
+            for i in range(s):
+                if not dline[i]:
+                    if run >= RUN_MIN:
+                        penalty1 += run - 2
+                    run, prev = 0, -1
+                elif line[i] == prev:
+                    run += 1
+                else:
+                    if run >= RUN_MIN:
+                        penalty1 += run - 2
+                    run, prev = 1, int(line[i])
+            if run >= RUN_MIN:
+                penalty1 += run - 2
+
+    # penalty2 — 2x2 blocks lying entirely in the data region and entirely one colour.
     penalty2 = 0
-    for y in range(s - 2):
-        for x in range(s - 2):
-            block = m[y:y + 3, x:x + 3]
-            if (block == block[0, 0]).all():
-                penalty2 += 1
-    return penalty1 + penalty2
+    for y in range(s - 1):
+        for x in range(s - 1):
+            if not (data[y, x] and data[y, x + 1] and data[y + 1, x] and data[y + 1, x + 1]):
+                continue
+            c = m[y, x]
+            if m[y, x + 1] == c and m[y + 1, x] == c and m[y + 1, x + 1] == c:
+                penalty2 += BLOCK_WEIGHT
+
+    # penalty3 — per-channel balance, which is what the stage-8 2-means fallback
+    # actually leans on. Silent inside the tolerance; bites only on real skew.
+    values = m[data]
+    d = int(values.size)
+    tol = d // SKEW_TOLERANCE_DIV
+    penalty3 = 0
+    for bit in (2, 1, 0):  # R, G, B
+        high = int(((values >> bit) & 1).sum())
+        penalty3 += max(0, abs(2 * high - d) - tol)
+
+    return penalty1 + penalty2 + penalty3

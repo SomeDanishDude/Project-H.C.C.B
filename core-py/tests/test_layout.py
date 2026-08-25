@@ -107,9 +107,48 @@ def test_mask_conditions():
     assert layout.MASK_XOR == (0b000, 0b111, 0b111, 0b101)
 
 
-def test_score_symbol():
-    m = np.zeros((5, 5), dtype=np.int8)
-    # uniform 5x5: penalty1 = 5, penalty2 = 9 overlapping 3x3 blocks
-    assert layout.score_symbol(m) == 14
-    m = np.indices((5, 5)).sum(axis=0) % 2  # checkerboard
-    assert layout.score_symbol(m.astype(np.int8)) == 1
+def test_score_symbol_punishes_flats():
+    """A flat data region must score far worse than a varied one: long runs,
+    uniform 2x2 blocks, and total channel skew all fire at once."""
+    v = 1
+    word = layout.build_format_word(v, "M", 0)
+    flat = layout.paint_function_patterns(v, word)
+    varied = flat.copy()
+    for k, (x, y) in enumerate(layout.placement_path(v)):
+        flat[y, x] = 0
+        varied[y, x] = k % 8
+    assert layout.score_symbol(flat, v) > 3 * layout.score_symbol(varied, v)
+
+
+def test_score_symbol_excludes_function_region():
+    """A11: function patterns are byte-identical across all four candidates, so
+    they must contribute nothing. Overwriting every data module with one colour
+    and scoring must depend only on that colour — not on the finders or the
+    calibration ring, which v0.2 counted and which pinned every score at 11-12."""
+    v = 1
+    word = layout.build_format_word(v, "M", 0)
+    a = layout.paint_function_patterns(v, word)
+    b = a.copy()
+    for x, y in layout.placement_path(v):
+        a[y, x] = 0   # all black data
+        b[y, x] = 7   # all white data
+    # Both are maximally flat, so the structural penalties must agree exactly;
+    # if the function region leaked in, the black/white asymmetry of the finders
+    # and the calibration ring would separate them.
+    assert layout.score_symbol(a, v) == layout.score_symbol(b, v)
+
+
+def test_score_symbol_a11_masks_stay_distinguishable():
+    """A11 regression guard. In v0.2 all four candidates tied at 11-12 on every
+    symbol and the tie-break silently handed each one to mask 0, so masking never
+    applied. The four scores must differ, and the choice must not be constant."""
+    from prism8.encode import encode
+    from prism8.payload import TYPE_TEXT
+
+    chosen = set()
+    for v in (1, 2, 3, 4):
+        for e in ("L", "M", "H"):
+            r = encode(f"A11 guard V{v}@{e}".encode(), TYPE_TEXT, version=v, ecc=e)
+            assert len(set(r.scores)) > 1, f"V{v}@{e} scores all tied: {r.scores}"
+            chosen.add(r.mask)
+    assert len(chosen) > 1, f"every symbol chose the same mask: {chosen}"

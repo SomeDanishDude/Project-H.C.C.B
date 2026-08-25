@@ -3,7 +3,7 @@
 A personal 8-color 2D barcode: **3 bits per module** from the 8 corners of the RGB cube,
 ~2–3× QR's data density at the same size, decoded entirely client-side. No server, no
 account, no expiry. See [Master-PRISM-8_Project_Description.md](Master-PRISM-8_Project_Description.md)
-for the full project description; [spec/SPEC.md](spec/SPEC.md) is the frozen symbology spec (v1.0).
+for the full project description; [spec/SPEC.md](spec/SPEC.md) is the frozen symbology spec (v1.1).
 
 ## Layout
 
@@ -51,7 +51,7 @@ cd core-py
 
 | Milestone | Status |
 |---|---|
-| M0 — Spec freeze (`spec/SPEC.md` v1.0) | **done** |
+| M0 — Spec freeze (`spec/SPEC.md` v1.1) | **done** — v1.1 amends v1.0 with A11 (mask scoring); decode-compatible with v1.0 symbols |
 | M1 — Encoder (PNG/SVG, all versions/ECC, mask scoring, deterministic) | **done** |
 | M2 — Perfect-image decode (100% round-trip matrix) | **done** |
 | M3 — Screenshot decode (132-cell battery, 100%, zero wrong) | **done** |
@@ -80,7 +80,9 @@ web PWA. All iOS/in-app-browser work is out of scope. The Python lab (M4/M5), th
 golden vectors, and the reference-numerics determinism rules are unaffected — they were built
 to make the port target swappable. `web/` is parked, not deleted; remove it whenever.
 
-## Spec debt (needs a deliberate SPEC v1.1 amendment — owner's call)
+## Spec debt (needs a deliberate SPEC v1.2 amendment — owner's call)
+
+*(A11, mask scoring, was the fifth item here and shipped in v1.1. The four below remain.)*
 
 1. The SPEC 8 failure taxonomy is incomplete: the payload layer emits reasons outside the
    closed set (`bad magic`, `envelope truncated`, `unsupported payload-format version`, the
