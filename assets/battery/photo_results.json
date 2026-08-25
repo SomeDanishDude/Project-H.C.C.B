@@ -1,0 +1,40 @@
+{
+  "cells": 224,
+  "gating_cells": 204,
+  "passed": 204,
+  "rate": 1.0,
+  "robust_cells": 20,
+  "robust_decoded": 11,
+  "wrong_decodes": 0,
+  "by_axis": {
+    "banding": "4/4",
+    "blue-atten": "4/4",
+    "blur": "8/8",
+    "brightness": "8/8",
+    "cast": "8/8",
+    "clip": "4/4",
+    "combined": "8/8",
+    "contrast": "4/4",
+    "darkbg": "4/8",
+    "geometry": "48/48",
+    "glare": "8/8",
+    "gradient": "4/4",
+    "grayprint": "24/24",
+    "grayrender": "11/12",
+    "jpeg": "8/8",
+    "keystone": "15/16",
+    "lowlight": "1/4",
+    "moire": "8/8",
+    "noise": "8/8",
+    "reflection": "4/4",
+    "rotation": "16/16",
+    "size": "8/8"
+  },
+  "by_version": {
+    "1": "54/56",
+    "2": "54/56",
+    "3": "54/56",
+    "4": "53/56"
+  },
+  "failures": []
+}

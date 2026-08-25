@@ -1,0 +1,30 @@
+# ---- Python (core-py) ----
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+*.py[cod]
+
+# ---- Node / web ----
+node_modules/
+dist/
+.vite/
+
+# ---- Gradle / Android (core-kt, android) ----
+build/
+.gradle/
+local.properties
+*.apk
+*.aab
+
+# ---- Signing material: never commit ----
+*.jks
+*.keystore
+keystore.properties
+
+# ---- IDE / OS ----
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

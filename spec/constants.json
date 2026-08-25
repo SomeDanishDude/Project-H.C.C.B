@@ -1,0 +1,499 @@
+{
+  "spec_version": "1.0",
+  "palette_hex": [
+    "#000000",
+    "#0000FF",
+    "#00FF00",
+    "#00FFFF",
+    "#FF0000",
+    "#FF00FF",
+    "#FFFF00",
+    "#FFFFFF"
+  ],
+  "bit_order": {
+    "module_bits": "R,G,B (R = MSB)",
+    "streams": "MSB-first",
+    "multibyte_integers": "little-endian"
+  },
+  "versions": {
+    "1": {
+      "side": 29,
+      "data_modules": 551,
+      "codewords": 206,
+      "slack_bits": 5,
+      "blocks": 1
+    },
+    "2": {
+      "side": 37,
+      "data_modules": 1063,
+      "codewords": 398,
+      "slack_bits": 5,
+      "blocks": 2
+    },
+    "3": {
+      "side": 45,
+      "data_modules": 1703,
+      "codewords": 638,
+      "slack_bits": 5,
+      "blocks": 3
+    },
+    "4": {
+      "side": 53,
+      "data_modules": 2471,
+      "codewords": 926,
+      "slack_bits": 5,
+      "blocks": 4
+    }
+  },
+  "ecc": {
+    "L": {
+      "1": {
+        "total_parity": 26,
+        "gross_payload": 180,
+        "data_per_block": [
+          180
+        ],
+        "parity_per_block": [
+          26
+        ]
+      },
+      "2": {
+        "total_parity": 50,
+        "gross_payload": 348,
+        "data_per_block": [
+          174,
+          174
+        ],
+        "parity_per_block": [
+          25,
+          25
+        ]
+      },
+      "3": {
+        "total_parity": 80,
+        "gross_payload": 558,
+        "data_per_block": [
+          186,
+          186,
+          186
+        ],
+        "parity_per_block": [
+          26,
+          27,
+          27
+        ]
+      },
+      "4": {
+        "total_parity": 116,
+        "gross_payload": 810,
+        "data_per_block": [
+          202,
+          202,
+          203,
+          203
+        ],
+        "parity_per_block": [
+          29,
+          29,
+          29,
+          29
+        ]
+      }
+    },
+    "M": {
+      "1": {
+        "total_parity": 52,
+        "gross_payload": 154,
+        "data_per_block": [
+          154
+        ],
+        "parity_per_block": [
+          52
+        ]
+      },
+      "2": {
+        "total_parity": 100,
+        "gross_payload": 298,
+        "data_per_block": [
+          149,
+          149
+        ],
+        "parity_per_block": [
+          50,
+          50
+        ]
+      },
+      "3": {
+        "total_parity": 160,
+        "gross_payload": 478,
+        "data_per_block": [
+          159,
+          159,
+          160
+        ],
+        "parity_per_block": [
+          53,
+          53,
+          54
+        ]
+      },
+      "4": {
+        "total_parity": 232,
+        "gross_payload": 694,
+        "data_per_block": [
+          173,
+          173,
+          174,
+          174
+        ],
+        "parity_per_block": [
+          58,
+          58,
+          58,
+          58
+        ]
+      }
+    },
+    "H": {
+      "1": {
+        "total_parity": 82,
+        "gross_payload": 124,
+        "data_per_block": [
+          124
+        ],
+        "parity_per_block": [
+          82
+        ]
+      },
+      "2": {
+        "total_parity": 160,
+        "gross_payload": 238,
+        "data_per_block": [
+          119,
+          119
+        ],
+        "parity_per_block": [
+          80,
+          80
+        ]
+      },
+      "3": {
+        "total_parity": 256,
+        "gross_payload": 382,
+        "data_per_block": [
+          127,
+          127,
+          128
+        ],
+        "parity_per_block": [
+          85,
+          85,
+          86
+        ]
+      },
+      "4": {
+        "total_parity": 370,
+        "gross_payload": 556,
+        "data_per_block": [
+          139,
+          139,
+          139,
+          139
+        ],
+        "parity_per_block": [
+          92,
+          92,
+          93,
+          93
+        ]
+      }
+    }
+  },
+  "format_word": {
+    "layout": "b7..b5 version, b4..b3 ecc, b2..b1 mask, b0 even-parity",
+    "ecc_bits": {
+      "L": 0,
+      "M": 1,
+      "H": 2
+    },
+    "copies": 3,
+    "vote": "per-bit majority of 3 copies"
+  },
+  "masks": {
+    "conditions": [
+      "never",
+      "(x+y) % 2 == 0",
+      "y % 2 == 0",
+      "x % 2 == 0"
+    ],
+    "xor_values": [
+      0,
+      7,
+      7,
+      5
+    ],
+    "tie_break": "lowest score, ties to lowest mask index"
+  },
+  "pad_bits": [
+    0,
+    0,
+    0,
+    1,
+    1
+  ],
+  "fill_bytes": [
+    236,
+    17
+  ],
+  "rs": {
+    "field_polynomial": 285,
+    "alpha": 2,
+    "fcr": 0,
+    "structure": "systematic, data first",
+    "block_index_base": 0,
+    "test_vector": {
+      "note": "parity for RSCodec(10, fcr=0, prim=0x11D, generator=2)",
+      "data": "000102030405060708090a0b0c0d0e0f",
+      "parity": "02ac7b7e746d5666f775"
+    }
+  },
+  "crc16": {
+    "name": "CRC-16/CCITT-FALSE",
+    "polynomial": 4129,
+    "init": 65535,
+    "reflect_in": false,
+    "reflect_out": false,
+    "xor_out": 0,
+    "stored": "little-endian",
+    "test_vector": {
+      "input_ascii": "123456789",
+      "crc": 10673
+    }
+  },
+  "envelope": {
+    "magic": "5038",
+    "fmt_ver": 1,
+    "overhead_bytes": 8,
+    "types": {
+      "0": "utf-8 text",
+      "1": "url",
+      "2": "wifi",
+      "3": "reserved-undefined",
+      "4": "raw bytes",
+      "5": "reserved-undefined"
+    }
+  },
+  "quiet_zone_min_modules": 2,
+  "decoder_tunables": {
+    "calibration_fallback_separation_factor": 2.0,
+    "calibration_min_separation": 30.0,
+    "saturation_ceiling": 250,
+    "saturation_low_margin": 30,
+    "timing_score_min": 0.8,
+    "ring_score_min": 0.85,
+    "gain_min_range": 20.0,
+    "gray_spread_max": 20.0,
+    "gray_min_gap": 10.0,
+    "gray_luma_order": [
+      0,
+      1,
+      4,
+      5,
+      2,
+      3,
+      6,
+      7
+    ],
+    "gray_print_levels": [
+      0,
+      61,
+      88,
+      115,
+      142,
+      169,
+      196,
+      255
+    ],
+    "adaptive_threshold_bias": 8,
+    "adaptive_threshold_window_div": 8,
+    "pixel_snap": "floor(x + 0.5) \u2014 half-up, matches Kotlin Math.round",
+    "note": "lab-tunable decoder behavior, not symbology (SPEC 8 stages 2/5/8)"
+  },
+  "function_region_bitmaps": {
+    "note": "generated cross-check; row-wise hex, MSB of each row string is x=0",
+    "rows": {
+      "1": [
+        "ff0007f8",
+        "ff0007f8",
+        "ff0007f8",
+        "ff0007f8",
+        "ff0007f8",
+        "ff0007f8",
+        "fffffff8",
+        "ff0007f8",
+        "ff8007f8",
+        "02000000",
+        "02000000",
+        "02000000",
+        "02000000",
+        "02000000",
+        "02000000",
+        "02000000",
+        "02000000",
+        "02000000",
+        "02000000",
+        "02000000",
+        "02000000",
+        "ff800000",
+        "ff800000",
+        "ff8007f8",
+        "ff8007f8",
+        "ff8007f8",
+        "ff8007f8",
+        "ff8007f8",
+        "ff8007f8"
+      ],
+      "2": [
+        "ff000007f8",
+        "ff000007f8",
+        "ff000007f8",
+        "ff000007f8",
+        "ff000007f8",
+        "ff000007f8",
+        "fffffffff8",
+        "ff000007f8",
+        "ff800007f8",
+        "0200000000",
+        "0200000000",
+        "0200000000",
+        "0200000000",
+        "0200000000",
+        "0200000000",
+        "0200000000",
+        "0200000000",
+        "0200000000",
+        "0200000000",
+        "0200000000",
+        "0200000000",
+        "0200000000",
+        "0200000000",
+        "0200000000",
+        "0200000000",
+        "0200000000",
+        "0200000000",
+        "0200000000",
+        "0200000000",
+        "ff80000000",
+        "ff80000000",
+        "ff800007f8",
+        "ff800007f8",
+        "ff800007f8",
+        "ff800007f8",
+        "ff800007f8",
+        "ff800007f8"
+      ],
+      "3": [
+        "ff00000007f8",
+        "ff00000007f8",
+        "ff00000007f8",
+        "ff00000007f8",
+        "ff00000007f8",
+        "ff00000007f8",
+        "fffffffffff8",
+        "ff00000007f8",
+        "ff80000007f8",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "020000000000",
+        "ff8000000000",
+        "ff8000000000",
+        "ff80000007f8",
+        "ff80000007f8",
+        "ff80000007f8",
+        "ff80000007f8",
+        "ff80000007f8",
+        "ff80000007f8"
+      ],
+      "4": [
+        "ff0000000007f8",
+        "ff0000000007f8",
+        "ff0000000007f8",
+        "ff0000000007f8",
+        "ff0000000007f8",
+        "ff0000000007f8",
+        "fffffffffffff8",
+        "ff0000000007f8",
+        "ff8000000007f8",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "02000000000000",
+        "ff800000000000",
+        "ff800000000000",
+        "ff8000000007f8",
+        "ff8000000007f8",
+        "ff8000000007f8",
+        "ff8000000007f8",
+        "ff8000000007f8",
+        "ff8000000007f8"
+      ]
+    }
+  }
+}

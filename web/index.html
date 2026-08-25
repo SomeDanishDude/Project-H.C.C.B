@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#111118" />
+    <title>PRISM-8 scanner (walking skeleton)</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main id="app">
+      <div id="stage">
+        <!-- playsinline + muted + autoplay: without all three, iOS Safari refuses
+             to render a camera stream inline (spec 9.3) -->
+        <video id="video" playsinline muted autoplay></video>
+        <canvas id="overlay"></canvas>
+        <div id="hud"></div>
+      </div>
+      <div id="statusbar">starting…</div>
+      <div id="interstitial" hidden></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
