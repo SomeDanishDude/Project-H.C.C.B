@@ -2,7 +2,27 @@
 
 **Project description · Symbology spec v0.2 (draft) · App stack · Roadmap**
 
-Status: **v0.2 draft, M0-ready.** The v0.1 ≈-estimates in §5 have been replaced by exact, computed values; §16 records what changed, what is frozen, and what is deliberately still open. This document is the master reference; when code and document disagree, the document wins until deliberately amended.
+Status: **symbology frozen as `spec/SPEC.md` v1.0; M0–M4 and M6–M7 delivered.** The v0.1 ≈-estimates in §5 have been replaced by exact, computed values; §16 records what changed, what is frozen, and what is deliberately still open.
+
+> ### ⚠ Read this before trusting any section below
+>
+> **Direction change, 2026-08-19: the shipping product is a native Android app, not a web PWA.**
+> This document was written before that pivot and its *product* sections were not rewritten at
+> the time. Its authority is therefore split, and the split is deliberate:
+>
+> | Sections | Status |
+> |---|---|
+> | **§5 symbology, §6 encoder, §7 decoder stages** | **Still the law.** Frozen into `spec/SPEC.md` v1.0 and implemented in both cores. Where these and the code disagree, these win. The pivot did not touch a single algorithmic rule. |
+> | **§2 principles, §14 glossary, §15 reading list** | Unaffected. |
+> | **§1, §3, §9, §10, §11, §12, §13** | **Retargeted.** Host-specific claims (PWA, TypeScript, Node, `getUserMedia`) were rewritten for Kotlin/Android. The pre-pivot web reasoning is preserved and marked in §9.3-A rather than deleted. |
+>
+> Note the shape of that split: everything host-*independent* survived untouched, and everything
+> host-*specific* moved. That is not luck — §9.1's reference-numerics discipline was adopted
+> specifically so the port target could be swapped later, and this is the bill coming due in
+> the project's favour.
+>
+> **`README.md` is the live status page.** For what is built, what shipped, and what is
+> outstanding, read the README first — not the roadmap in §11.
 
 ---
 
@@ -10,7 +30,9 @@ Status: **v0.2 draft, M0-ready.** The v0.1 ≈-estimates in §5 have been replac
 
 A homemade 2D barcode format ("symbology") that encodes **3 bits per module** using the 8 corner colors of the RGB cube, instead of QR's 1 bit per black/white module. Result: roughly **2–3× the data density of a QR code at the same physical size**, and a code that looks like a small piece of generative rainbow art rather than an insurance form.
 
-It is encoded and decoded by our own software: a Python desktop lab for development, and a web app (PWA) as the shipping product that friends and family open from a link — no app store, no account, no server round-trips to decode. The code on the paper or screen is self-contained and will still mean something in 20 years, regardless of whether any company, server, or hobbyist-motivation-level survives.
+It is encoded and decoded by our own software: a Python desktop lab for development, and a **native Android app** as the shipping product, sideloaded to family phones — no account, no server round-trips to decode. The code on the paper or screen is self-contained and will still mean something in 20 years, regardless of whether any company, server, or hobbyist-motivation-level survives.
+
+*(Pre-pivot, the shipping product was a web PWA opened from a link. That target was cut on 2026-08-19 — see the banner above and §9.3. Nothing about the symbology changed: the port target was always meant to be swappable, which is exactly why it could be swapped.)*
 
 Primary use cases: sharing links, Wi-Fi credentials, contact cards, short notes, and small secrets between our own devices — screen-to-screen first, print second.
 
@@ -30,7 +52,7 @@ Primary use cases: sharing links, Wi-Fi credentials, contact cards, short notes,
 
 **Goals**
 
-- Family and friends can decode a code by opening a web link on any modern phone. No install, no account.
+- Family and friends can decode a code by opening one app on an Android phone. No account, no network. *(Pre-pivot this goal read "by opening a web link… no install"; the install cost was accepted on 2026-08-19 in exchange for a camera stack that actually behaves — see §9.3.)*
 - Screen-to-screen transfer is the first-class path (phone showing code → phone scanning code).
 - Printed codes work on ordinary home printers under ordinary indoor lighting.
 - Payloads up to roughly half a kilobyte to a kilobyte — links, Wi-Fi, contacts, notes.
@@ -416,7 +438,7 @@ The encoder should be finishable in one to two evenings, and it will feel like t
 
 ## 7. Decoder pipeline
 
-The project. Identical algorithm in the Python lab and the TS port (§9.1 pins which numerics are shared); stages:
+The project. Identical algorithm in the Python lab and the Kotlin port (§9.1 pins which numerics are shared); stages:
 
 1. **Acquire** a frame; downscale to ≤ ~1080p on the long edge for speed.
 2. **Luminance + adaptive threshold** (color is not yet trusted — Principle 2).
@@ -428,7 +450,7 @@ The project. Identical algorithm in the Python lab and the TS port (§9.1 pins w
 8. **Calibration.** Sample the 8 patch cells; derive per-channel high/low references and midpoint thresholds. Two checks gate them:
 
    - **Integrity check** (5.3.4): each channel classifies high in exactly its 4 known cells.
-   - **Saturation check:** auto-exposure on a bright emissive display routinely clips white/yellow/cyan patch cells to the sensor ceiling while leaving channel *order* intact — so clipping can pass the integrity check while silently destroying the high references. A patch is treated as clipped when a channel's high–low separation is compressed against the sensor ceiling (its *low* references also reading near the ceiling) — a true high legitimately reading 255 by itself is fine. The ceiling value and exact trigger are lab-tunable constants in `constants.json`; this is decoder behavior, not symbology. (The web app SHOULD also request locked/manual exposure via `getUserMedia` constraints where the platform allows; the desktop lab logs clipped patch cells as a structured warning.)
+   - **Saturation check:** auto-exposure on a bright emissive display routinely clips white/yellow/cyan patch cells to the sensor ceiling while leaving channel *order* intact — so clipping can pass the integrity check while silently destroying the high references. A patch is treated as clipped when a channel's high–low separation is compressed against the sensor ceiling (its *low* references also reading near the ceiling) — a true high legitimately reading 255 by itself is fine. The ceiling value and exact trigger are lab-tunable constants in `constants.json`; this is decoder behavior, not symbology. (The Android app SHOULD also lock exposure via CameraX `Camera2Interop` / `CameraControl` where the device allows; the desktop lab logs clipped patch cells as a structured warning.)
 
    If either check fails, the decoder MAY attempt the **fallback**: per-channel 2-means clustering over all sampled data-module values, with the B/W function patterns as luminance anchors. The fallback **separates cleanly** iff, for every channel, the two cluster means differ by more than 2× the pooled within-cluster standard deviation (the factor 2 is a lab-tunable constant in `constants.json`). If it separates cleanly, decoding proceeds, and a successful decode is reported as **success with a `calibration fallback` flag**; otherwise — or if no fallback is attempted — the structured failure is **`calibration invalid`**. (The near-50/50 channel balance the fallback leans on is statistical, not guaranteed: m1/m2 force exact balance, but m0 masks nothing and m3 leaves G untouched — the RS-coded interleaved stream is pseudorandom in practice, which is precisely what the clean-separation criterion tests.)
 
@@ -470,17 +492,35 @@ Desktop: one `cv2.imshow` window per view, number keys 1–7 to toggle, live fro
 - CLI: `prism8 encode "text" -v 2 -e M -o out.png` · `prism8 decode photo.jpg --debug`
 - `live_debug.py`: webcam harness with the numbered debug views
 
-**Reference numerics.** cv2 is confined to capture, debug rendering (`imshow`, the flattened `warpPerspective` view), and photo I/O. The spec-path numerics — adaptive threshold, finder scan, DLT solve, center-point bilinear sampling — are hand-rolled in plain **float64 numpy**, mirroring the future TS line-for-line, so M6 is a port rather than a reimplementation with different numerics. Float-determinism rules for that shared path: no `np.sum`/`np.mean` over non-integer arrays (numpy's pairwise summation orders operations differently from a naive TS loop), no transcendentals (libm-dependent), only +, −, ×, ÷, √ in fixed evaluation order, doubles on both sides.
+**Reference numerics.** cv2 is confined to capture, debug rendering (`imshow`, the flattened `warpPerspective` view), and photo I/O. The spec-path numerics — adaptive threshold, finder scan, DLT solve, center-point bilinear sampling — are hand-rolled in plain **float64 numpy**, mirroring the port target line-for-line, so M6 is a port rather than a reimplementation with different numerics. Float-determinism rules for that shared path: no `np.sum`/`np.mean` over non-integer arrays (numpy's pairwise summation orders operations differently from a naive scalar loop), no transcendentals (libm-dependent), only +, −, ×, ÷, √ in fixed evaluation order, doubles on both sides. *(This discipline is what let the port target change from TypeScript to Kotlin without touching the algorithm — Kotlin `Double` is IEEE-754 binary64, same as numpy float64 and JS numbers.)*
 
-Iteration speed here is ~10× the browser. All algorithm development happens in the lab; the browser only receives finished, tested logic.
+Iteration speed here is ~10× a device build. All algorithm development happens in the lab; the app only receives finished, tested logic.
 
 ### 9.2 Single source of truth
 
-All spec constants live in **one `spec/constants.json`**, consumed by both the Python and TS implementations: palette hex values; version/size tables; the 5.5.2 parity/block tables; format-word field encodings; mask XOR values; the RS test vector (data → parity for one small block); the CRC test vector; the calibration-fallback separation factor and saturation ceiling; per-version function-region bitmaps (generated cross-check data — the coordinate formulas in 5.3 remain the source of truth). Two hand-maintained copies of the same magic numbers is how ports rot.
+All spec constants live in **one `spec/constants.json`**, consumed by both the Python and Kotlin implementations: palette hex values; version/size tables; the 5.5.2 parity/block tables; format-word field encodings; mask XOR values; the RS test vector (data → parity for one small block); the CRC test vector; the calibration-fallback separation factor and saturation ceiling; per-version function-region bitmaps (generated cross-check data — the coordinate formulas in 5.3 remain the source of truth). Two hand-maintained copies of the same magic numbers is how ports rot.
 
-Beyond constants: **`spec/test-vectors/`** holds golden files at every encode-path stage boundary (payload bytes → filled codewords → post-interleave stream → module-index stream → masked symbol matrix), generated by core-py and asserted by core-ts, so an interop mismatch localizes to a stage instead of presenting as "RS block unrecoverable" on every image.
+Beyond constants: **`spec/test-vectors/`** holds golden files at every encode-path stage boundary (payload bytes → filled codewords → post-interleave stream → module-index stream → masked symbol matrix), generated by core-py and asserted by core-kt, so an interop mismatch localizes to a stage instead of presenting as "RS block unrecoverable" on every image.
 
-### 9.3 Phase B — Web app / PWA (the shipping product)
+### 9.3 Phase B — Android app (the shipping product)
+
+Delivered. The codec is a plain JVM library; the app is a thin camera shell over it.
+
+- **`core-kt/`** — the encoder/decoder as a **dependency-free Kotlin library**, mirroring `core-py/prism8` module-for-module: `Palette`, `Layout`, `Payload`, `Encode`, `Rs`, `Binarize`, `Finder`, `Homography`, `DecodeMatrix`, `Photo`. No Android imports, so it tests on the JVM without a device or emulator.
+- **`android/`** — Gradle project `prism8-android`, `applicationId app.prism8`, `compileSdk`/`targetSdk` 34, `minSdk` 24, Kotlin `jvmTarget` 17. Screens: `MainActivity`, `ScanActivity` (camera + AR debug overlay), `CreateActivity` (encode on the phone). Wired to the codec by `include(":core")` with `projectDir = ../core-kt`, so there is exactly one copy of the codec.
+- **Camera: CameraX 1.3.4** (`camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`). CameraX absorbs the device-fragmentation problems that made the browser path expensive — lifecycle binding, rotation, and analysis-frame delivery are handled by the library rather than by us.
+- **No third-party CV**, exactly as in the web plan: the same four primitives (adaptive threshold, run-length scan, DLT homography, bilinear sampling) are hand-rolled in Kotlin. The doctrine survived the pivot intact; only the host changed.
+- **Build:** Gradle 8.10.2 via the committed wrapper (`.\gradlew :app:assembleDebug`), JDK 17. Kotlin core tests: `.\gradlew :core:test`.
+- **Parity gate (§10.4):** `ParityScenesTest` decodes a committed 17-scene corpus and asserts bit-identical results against Python, alongside a 72-case RS differential against `reedsolo`. This is what makes two implementations a port rather than a rewrite.
+
+**Why the pivot:** every hard problem in the subsection below is a *browser* problem, not a decoding problem — `getUserMedia` blocked inside in-app browsers, iOS standalone-PWA stream reacquisition, torch effectively Android-Chrome-only, HTTPS hosting required just to open a camera. None of it made a single symbol decode better. CameraX deletes the category. The Python lab, the spec, the golden vectors, and the reference-numerics determinism rules (§9.1) were all built to make the port target swappable, and that investment is precisely what made this a retarget rather than a restart.
+
+#### 9.3-A Superseded — the pre-pivot web/PWA plan (kept for reference)
+
+> **Cut 2026-08-19.** `web/` is parked in the tree, not deleted; `core-ts/` was never started and
+> was superseded by `core-kt`. Retained because the analysis is sound and would be the starting
+> point if a browser target is ever revived — and because the iOS notes below are the specific
+> reasons it was cut.
 
 - **Vite + TypeScript**; **Preact** (or plain TS) for the thin UI shell
 - `core-ts/`: the encoder/decoder as a **dependency-free** TypeScript package — portable, testable, no framework contamination
@@ -495,28 +535,36 @@ Beyond constants: **`spec/test-vectors/`** holds golden files at every encode-pa
 ### 9.4 Repository layout
 
 ```
-prism8/
+Project H.C.C.B/
+├── README.md                # LIVE STATUS — read before this document
+├── Master-PRISM-8_Project_Description.md
+├── PRISM-8_*-Archive-Obsolete.md   # superseded drafts, kept for history
 ├── spec/
-│   ├── SPEC.md              # the law, versioned
+│   ├── SPEC.md              # the law, v1.0 frozen
 │   ├── constants.json       # single source of truth
-│   └── test-vectors/        # golden files at every encode-stage boundary
-├── core-py/
-│   ├── prism8/              # palette, layout, encode, detect, warp, classify, rs, payload
-│   ├── tools/               # cli.py, live_debug.py, torture_sheet.py
-│   └── tests/               # golden/, synthetic/, test_roundtrip.py, ...
-├── core-ts/                 # dependency-free port, mirrors core-py module-for-module
-├── web/                     # Vite + Preact PWA shell
-└── assets/                  # real-photo corpus, print sheets
+│   └── test-vectors/        # v1-M, v2-H, v4-L — golden files per encode stage
+├── core-py/                 # Phase A reference lab
+│   ├── prism8/              # palette, layout, rs, payload, encode, decode, render,
+│   │                        #   cli, binarize, finder, homography, photo, debugviz
+│   ├── tools/               # gen_constants, gen_vectors, gen_parity, live_debug,
+│   │                        #   photo_battery, screenshot_battery, grayscale_probe
+│   └── tests/               # pytest: round-trip, failure taxonomy, spec-sync guards
+├── core-kt/                 # SHIPPING CODEC — Kotlin port, :core module
+│   └── src/test/resources/  # 17-scene parity corpus + rs_differential fixtures
+├── android/                 # SHIPPING APP — CameraX, :app, v0.2.1
+├── core-ts/                 # SUPERSEDED by core-kt — stub kept as a marker
+├── web/                     # PARKED — pre-pivot browser skeleton
+└── assets/                  # samples, debug-view captures, real-photo corpus
 ```
 
 ---
 
 ## 10. Testing strategy
 
-1. **Round-trip matrix:** every version × ECC level × randomized payloads, encode→decode in memory — in **both directions across implementations**: Python↔Python, TS↔TS, Python-encode→TS-decode, and TS-encode→Python-decode (the PWA encodes too, and 5.4.2's bit-exact encoding is otherwise untested cross-implementation). Trivial and merciless.
+1. **Round-trip matrix:** every version × ECC level × randomized payloads, encode→decode in memory — in **both directions across implementations**: Python↔Python, Kotlin↔Kotlin, Python-encode→Kotlin-decode, and Kotlin-encode→Python-decode (the app encodes too, via `CreateActivity`, and 5.4.2's bit-exact encoding is otherwise untested cross-implementation). Trivial and merciless.
 2. **Synthetic distortion battery:** programmatic augmentations of clean renders — rotation (≤ 35°), perspective skew, Gaussian blur, sensor noise, JPEG compression, brightness/contrast shifts, simulated white-balance casts, **PWM banding, clipped highlights, and blue attenuation (Night Shift)**. The augmentation RNG is **seeded per cell** so the gate is deterministic, and the grid includes **combined-distortion cells** (perspective + blur + tungsten cast together — per-axis-only passes CI while failing the kitchen table). CI gate (provisional): ≥ 95% decode at moderate settings, with a published success-matrix per distortion axis so regressions have coordinates — and **wrong decodes tracked as a separate metric required to be zero** (CRC-passing garbage is worse than a clean failure).
 3. **Real-photo corpus:** committed to `assets/`, grown continuously via the one-keypress rule (§8). Checklist coverage: steep angles, kitchen tungsten light, direct sunlight, glare on glossy screen, **the scanning phone's own reflection in the displaying phone's screen** (present in essentially every screen-to-screen attempt), crumpled print, distance extremes.
-4. **Cross-implementation parity:** the TS port must produce bit-identical decodes on the entire golden corpus before it is considered a port rather than a rewrite. The corpus is stored as **profile-stripped lossless PNG** (or raw RGB dumps), and the parity gate runs in **Node**, feeding byte-identical RGB buffers to core-py and core-ts — no browser, no JPEG decode, no canvas inside the gate (JPEG decoders are not bit-exact across libraries, and browsers apply ICC transforms that cv2 ignores). The browser camera path is judged on live success rate only. When payloads diverge, the `spec/test-vectors/` stage boundaries (§9.2) localize the divergence.
+4. **Cross-implementation parity:** the Kotlin port must produce bit-identical decodes on the entire golden corpus before it is considered a port rather than a rewrite. The corpus is stored as **profile-stripped lossless PNG** (or raw RGB dumps), and the parity gate runs on the **plain JVM** (`ParityScenesTest`, no device or emulator), feeding byte-identical RGB buffers to core-py and core-kt — no camera, no JPEG decode, no platform image pipeline inside the gate (JPEG decoders are not bit-exact across libraries, and image stacks apply ICC transforms that cv2 ignores). The live camera path is judged on real-world success rate only. When payloads diverge, the `spec/test-vectors/` stage boundaries (§9.2) localize the divergence.
 5. **Print torture sheet:** a generated PDF with codes at multiple physical sizes and ECC levels — print, photograph, feed the corpus.
 
 ---
@@ -531,12 +579,18 @@ Effort in "evenings" — honest estimates, not aspirations.
 | **M1 — Encoder** | `prism8 encode` → valid PNG/SVG | Renders all versions/ECC levels; masks score & apply per 5.4.3; output is deterministic **at the module-matrix level** | 1–2 evenings |
 | **M2 — Perfect-image decode** | Decode our own PNG fed straight back in | 100% round-trip matrix pass | 2–3 evenings |
 | **M3 — Screenshot decode** | Decode screen captures (scaled, resampled) | ≥ 99% on screenshot battery | 1–2 evenings |
-| **M3½ — Web walking skeleton** | getUserMedia → canvas → worker → overlay rectangle, zero decoding, deployed to real HTTPS hosting | Camera frames reach the worker on the actual family phones; in-app-browser interstitial works | 1–2 evenings |
+| ~~**M3½ — Web walking skeleton**~~ | ~~getUserMedia → canvas → worker → overlay rectangle~~ | — | **CUT 2026-08-19** with the browser target |
 | **M4 — Angled photo decode** | Homography + calibration + full CV chain | ≥ 90% on real-photo corpus at ≤ 35° angle, indoor light | **the swamp**: 1–3 weeks of evenings |
 | **M5 — Print + bad light** | Robustness pass on paper | ≥ 85% on printed corpus, mixed lighting, ECC-H | second swamp, shorter |
-| **M6 — TS port** | `core-ts` at parity | Bit-identical decodes on golden corpus vs Python (§10.4) | 3–5 evenings* |
-| **M7 — PWA ship** | Hosted web app, installable | A family member decodes a code unassisted, first try, on their own phone | 2–4 evenings |
+| **M6 — Kotlin port** *(was: TS port)* | `core-kt` at parity | Bit-identical decodes on golden corpus vs Python (§10.4) | 3–5 evenings* |
+| **M7 — Android ship** *(was: PWA ship)* | Sideloaded Android app | A family member decodes a code unassisted, first try, on their own phone | 2–4 evenings |
 | **M8+** | Stretch goals | — | open-ended |
+
+> **This table is the original plan, not the current state.** M6 and M7 were retargeted from
+> TypeScript/PWA to Kotlin/Android on 2026-08-19 and both are delivered; M3½ was cut outright.
+> The effort column is kept as the honest original estimate, not as a record of what it took.
+> **`README.md` carries the live milestone status**, including the M4 battery results, the M6
+> parity-gate numbers, and the shipped APK version.
 
 \* M6's estimate is credible only with the reference-numerics split (§9.1) and the stage-boundary vectors (§9.2) in place; without them, plan for 1–2 weeks of parity debugging.
 
@@ -556,7 +610,7 @@ M3½ exists because the platform risks (camera acquisition, worker frame transpo
 | Cheap printer gamut | Cyan/blue and magenta/red drift together | Torture-sheet testing per printer; calibration absorbs uniform shifts; ECC absorbs the rest |
 | Non-uniform lighting (desk-lamp gradient, off-axis screen falloff) | Corner-derived thresholds wrong far from the patch | Local gain normalization against timing-line/finder references (§7 stage 8, SHOULD) |
 | Night Shift / blue-light filters on the displaying phone | Extreme settings roughly halve blue output, collapsing the blue high–low separation itself | Blue-attenuation axis in the synthetic battery (§10.2); confidence gating; (future) nearest-prototype classification |
-| Low light noise | Channel thresholds smear | Confidence gating: refuse + report rather than guess; torch toggle in web app (Android Chrome only — §9.3) |
+| Low light noise | Channel thresholds smear | Confidence gating: refuse + report rather than guess; torch via CameraX (the pivot removed the Android-Chrome-only caveat that applied to the browser target — §9.3) |
 | RS miscorrect at extreme damage | Confidently wrong output | Payload CRC-16 tripwire (5.5.1) |
 | Scope creep | v0.3 designed before v0.2 decodes | M0 freeze discipline; stretch list (§13) as the official parking lot |
 
@@ -569,7 +623,7 @@ M3½ exists because the platform risks (camera acquisition, worker frame transpo
 - **Contact payload (type 3):** define the vCard-lite wire format. (Reserved-undefined until then — 5.6.2.)
 - **Aesthetic themes:** decorative frames and palettes *outside* the data area; possibly a logo hole in the center paid for from ECC headroom (as QR-with-logo does), capped at ~15% area.
 - **Sticker sheets:** SVG → print service; physical PRISM-8s on laptops as a conversation starter/liability.
-- **UI localization:** DA/EN toggle in the web app.
+- **UI localization:** DA/EN toggle in the Android app (Android resource qualifiers, `values-da/`).
 
 ---
 

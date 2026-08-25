@@ -10,13 +10,19 @@ for the full project description; [spec/SPEC.md](spec/SPEC.md) is the frozen sym
 ```
 spec/                SPEC.md (the law) · constants.json (single source of truth) · test-vectors/
 core-py/             Python reference implementation (Phase A lab)
-  prism8/            palette, layout, rs, payload, encode, decode, render, cli
-  tools/             gen_constants.py, gen_vectors.py
+  prism8/            palette, layout, rs, payload, encode, decode, render, cli,
+                     binarize, finder, homography, photo, battery, debugviz
+  tools/             gen_constants, gen_vectors, gen_parity, live_debug,
+                     photo_battery, screenshot_battery, grayscale_probe
   tests/             pytest suite (round-trip matrix, failure taxonomy, spec-sync guards)
-core-kt/             Kotlin port for Android (M6 — not started)
-android/             Android app, CameraX + decode loop (M7 — not started)
+core-kt/             Kotlin port — the shipping codec (M6 done, parity-gated vs core-py)
+  src/main/kotlin/   Palette, Layout, Payload, Encode, Rs, Binarize, Finder,
+                     Homography, DecodeMatrix, Photo
+  src/test/          CoreTests, ParityScenesTest + 17-scene corpus, rs_differential
+android/             Android app — Scan/Create, CameraX (M7 shipped, v0.2.1)
+core-ts/             SUPERSEDED — the TS port was replaced by core-kt; stub kept as a marker
 web/                 PARKED — pre-pivot browser walking skeleton, kept for reference only
-assets/              samples, real-photo corpus (grows from M4)
+assets/              samples, debug-view captures, real-photo corpus (grows from M4)
 ```
 
 ## Quick start (Windows)
@@ -52,19 +58,22 @@ cd core-py
 | ~~M3½ — Web walking skeleton~~ | **cut 2026-08-19** — project retargeted to native Android |
 | M4 — Angled photo decode (the swamp) | **synthetic gate passed + adversarially hardened** (188-cell §10.2 battery: 100% of gating cells, zero wrong decodes in ~1,150 red-team decodes) — real-photo corpus pending your camera |
 | M5 — Print + bad light | — |
-| M6 — Kotlin port (was: TS port) | **done** — §10.4 parity gate passed: 14 scenes bit-identical to Python, 72/72 RS differential cases match reedsolo |
-| M7 — Android app | **v0.2.0 shipped** (`prism8-v0.2.0-debug.apk`) — Scan with AR debug overlay + Create screens; first real-camera decode confirmed by the owner 2026-08-19; acceptance (family member decodes unassisted) pending |
+| M6 — Kotlin port (was: TS port) | **done** — §10.4 parity gate passed: 17 scenes bit-identical to Python, 72/72 RS differential cases match reedsolo (`ParityScenesTest` enumerates the corpus dynamically, so new scenes are picked up automatically) |
+| M7 — Android app | **v0.2.1 shipped** (`prism8-v0.2.1-debug.apk`, versionCode 3) — Scan with AR debug overlay + Create screens; first real-camera decode confirmed by the owner 2026-08-19; acceptance (family member decodes unassisted) pending |
 | Bonus — grayscale (B/W print) mode | **done** — nearest-prototype luma classification; a symbol printed on a B/W laser printer decodes, flagged `grayscale`; 12/12 battery cells, parity-gated in both cores |
 
-Build the APK:
+Build the APK (the Gradle wrapper is committed and pins 8.10.2 — no local Gradle needed):
 
 ```
 cd android
-C:\Gradle\gradle-8.10.2\bin\gradle :app:assembleDebug
+.\gradlew :app:assembleDebug
 ```
 
-(JDK 17 at `C:\Program Files\Eclipse Adoptium\jdk-17.0.20.8-hotspot`, SDK at `C:\Android` —
-both installed 2026-08-19. Kotlin core tests: `gradle :core:test`.)
+Kotlin core tests: `.\gradlew :core:test`.
+
+Requires JDK 17 (built against Temurin `17.0.20.8` at `C:\Program Files\Eclipse Adoptium\`)
+and the Android SDK. `android/local.properties` holds the machine-local `sdk.dir` and is
+deliberately **not** committed — create it on a fresh clone, or let the IDE generate it.
 
 **Direction change (2026-08-19):** the shipping product is a native **Android app**, not a
 web PWA. All iOS/in-app-browser work is out of scope. The Python lab (M4/M5), the spec, the
