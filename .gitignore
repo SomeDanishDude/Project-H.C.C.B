@@ -28,3 +28,25 @@ keystore.properties
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Python
+*.pyc
+venv/
+env/
+
+# Node.js
+npm-debug.log
+.env
+
+# Gradle
+**/build/
+!**/src/**/build/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+captures/
+!gradle-wrapper.jar
+
+# Windows
+desktop.ini
+~$*
