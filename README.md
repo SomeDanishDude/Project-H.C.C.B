@@ -1,5 +1,7 @@
 # PRISM-8 (Project H.C.C.B)
 
+ARCHIVED - Uhmmm i wonder what i could use a Colored QR code for that can only store a couple of times more storage....Nothing? Yeah. Archived
+
 A personal 8-color 2D barcode: **3 bits per module** from the 8 corners of the RGB cube,
 ~2–3× QR's data density at the same size, decoded entirely client-side. No server, no
 account, no expiry. See [Master-PRISM-8_Project_Description.md](Master-PRISM-8_Project_Description.md)
